@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>P5.js Particle Physics</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.4.0/p5.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #0f172a;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            pointer-events: none;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+        .instruction {
+            font-size: 14px;
+            opacity: 0.8;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div id="ui-layer">
+        <div style="font-weight: bold; font-size: 18px;">P5.js Physics Particles</div>
+        <div class="instruction">Move mouse to attract particles</div>
+        <div class="instruction">Click to explode</div>
+    </div>
+
+    <script>
+        let particles = [];
+        const PARTICLE_COUNT = 150;
+        const GRAVITY = 0.15;
+        const FRICTION = 0.98;
+        const ATTRACTION_STRENGTH = 0.5;
+        const MOUSE_RADIUS = 250;
+
+        function setup() {
+            createCanvas(windowWidth, windowHeight);
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+                particles.push(new Particle());
+            }
+        }
+
+        function draw() {
+            // Semi-transparent background for motion blur trail effect
+            background(15, 23, 42, 80);
+
+            for (let p of particles) {
+                p.applyPhysics();
+                p.interact();
+                p.update();
+                p.display();
+            }
+        }
+
+        class Particle {
+            constructor(x, y) {
+                this.pos = createVector(x || random(width), y || random(height));
+                this.vel = createVector(random(-2, 2), random(-2, 2));
+                this.acc = createVector(0, 0);
+                this.radius = random(4, 12);
+                this.color = color(random(100, 255), random(100, 255), 255);
+                this.mass = this.radius * 0.5;
+            }
+
+            applyPhysics() {
+                // Gravity
+                let gravityForce = createVector(0, GRAVITY * this.mass);
+                this.acc.add(gravityForce);
+
+                // Air friction
+                this.vel.mult(FRICTION);
+            }
+
+            interact() {
+                // Mouse Attraction
+                let mouse = createVector(mouseX, mouseY);
+                let dist = p5.Vector.dist(this.pos, mouse);
+
+                if (dist < MOUSE_RADIUS) {
+                    let force = p5.Vector.sub(mouse, this.pos);
+                    let strength = map(dist, 0, MOUSE_RADIUS, ATTRACTION_STRENGTH, 0);
+                    force.setMag(strength);
+                    this.acc.add(force);
+                    
+                    // Visual link if close
+                    if (dist < 100) {
+                        stroke(255, 255, 255, map(dist, 0, 100, 150, 0));
+                        line(this.pos.x, this.pos.y, mouseX, mouseY);
+                    }
+                }
+            }
+
+            update() {
+                this.vel.add(this.acc);
+                this.pos.add(this.vel);
+                this.acc.mult(0); // Reset acceleration
+
+                // Boundary Collision (Floor)
+                if (this.pos.y > height - this.radius) {
+                    this.pos.y = height - this.radius;
+                    this.vel.y *= -0.7; // Bounce factor
+                }
+                
+                // Boundary Collision (Ceiling)
+                if (this.pos.y < this.radius) {
+                    this.pos.y = this.radius;
+                    this.vel.y *= -0.7;
+                }
+
+                // Boundary Collision (Walls)
+                if (this.pos.x > width - this.radius) {
+                    this.pos.x = width - this.radius;
+                    this.vel.x *= -0.7;
+                } else if (this.pos.x < this.radius) {
+                    this.pos.x = this.radius;
+                    this.vel.x *= -0.7;
+                }
+            }
+
+            display() {
+                noStroke();
+                fill(this.color);
+                
+                // Glow effect
+                drawingContext.shadowBlur = 15;
+                drawingContext.shadowColor = this.color;
+                
+                ellipse(this.pos.x, this.pos.y, this.radius * 2);
+                
+                // Reset shadow for performance
+                drawingContext.shadowBlur = 0;
+            }
+        }
+
+        function mousePressed() {
+            // Explosion effect
+            for (let p of particles) {
+                let mouse = createVector(mouseX, mouseY);
+                let force = p5.Vector.sub(p.pos, mouse);
+                let dist = force.mag();
+                if (dist < 300) {
+                    force.setMag(30 / (dist * 0.1 + 1));
+                    p.vel.add(force);
+                }
+            }
+        }
+
+        function windowResized() {
+            resizeCanvas(windowWidth, windowHeight);
+        }
+    </script>
+</body>
+</html>
